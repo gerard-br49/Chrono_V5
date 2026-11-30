@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#123b32">
+<title>Chronomètre – Version 5.3 – kilomètres automatiques</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#17231f;background:#f2f5f3}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;max-width:850px;margin-inline:auto}
+.panel{background:#fff;border-radius:16px;padding:15px;margin:0 0 13px;box-shadow:0 2px 10px #14251b12}
+h1{font-size:1.35rem;margin:3px 0 8px}
+.sub,.muted{color:#59675f;font-size:.88rem;line-height:1.4}
+.fieldrow{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.field{flex:1;min-width:125px}
+label{display:block;font-weight:700;font-size:.9rem;margin:0 0 7px}
+input,select{width:100%;font-size:1.08rem;padding:12px;border:1px solid #bdc9c2;border-radius:10px;background:#fff;color:#17231f}
+button{border:0;border-radius:12px;padding:13px 15px;font-size:1rem;font-weight:700;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:not-allowed}
+.start{background:#147a4b;color:white}
+.arrival{background:#c93636;color:white;width:100%;font-size:1.18rem;padding:17px}
+.stop{background:#263a34;color:#fff}
+.secondary{background:#e8eeea;color:#1d342a}
+.danger{background:#fff0ef;color:#a32626}
+.clock{text-align:center;font-variant-numeric:tabular-nums;font-size:clamp(2.7rem,12vw,4.8rem);font-weight:800;letter-spacing:1px;margin:12px 0}
+.status{text-align:center;color:#59675f;margin-bottom:12px}
+.topline{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.count{font-weight:700;color:#315343}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:10px 7px;border-bottom:1px solid #e5ebe7;text-align:left;white-space:nowrap}
+th{color:#536259;font-size:.78rem}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{text-align:center;color:#6c7972;padding:22px 8px}
+.delete{padding:6px 8px;font-size:.78rem;background:#f3e9e8;color:#8c2929}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{flex:1}
+.foot{font-size:.77rem;color:#68766e;line-height:1.45}
+.pill{display:inline-block;background:#e9f2ec;color:#28563c;border-radius:30px;padding:5px 9px;font-size:.78rem;font-weight:700}
+@media(min-width:560px){body{padding:22px}.panel{padding:20px}}
+</style>
+</head>
+<body>
+<section class="panel">
+<h1>Chronomètre – Pointage des courses <span class="pill">Version 5.3 – kilomètres automatiques</span></h1>
+<p class="sub">Temps intermédiaires, arrivées et pointage rapide anonyme : le chronomètre ne s'interrompt jamais.</p>
+<div class="fieldrow">
+  <div class="field"><label for="distance">Distance totale (km)</label><input id="distance" type="number" inputmode="decimal" min="0.001" step="0.001" value="10"></div>
+</div>
+<p class="muted">Les points de passage sont générés automatiquement à chaque kilomètre. La distance totale apparaît comme « ARRIVÉE ».</p>
+<div class="fieldrow">
+  <button id="start" class="start" type="button">▶ START</button>
+  <button id="finish" class="stop" type="button" disabled>■ ARRÊT FINAL</button>
+  <button id="reset" class="secondary" type="button">NOUVELLE COURSE</button>
+</div>
+<div id="clock" class="clock">00:00:00.00</div>
+<div id="status" class="status">Chronomètre arrêté</div>
+</section>
+
+<section class="panel">
+<div class="fieldrow">
+  <div class="field"><label for="bib">Numéro de dossard</label><input id="bib" type="text" inputmode="numeric" placeholder="Ex. 125" autocomplete="off"></div>
+  <div class="field"><label for="passage">Point de passage</label><select id="passage"></select></div>
+</div>
+<div style="height:12px"></div>
+<button id="record" class="arrival" type="button" disabled>＋ ENREGISTRER LE PASSAGE</button>
+<p id="modehelp" class="muted">Saisissez un dossard avant d’enregistrer. Si le champ reste vide, le passage sera enregistré anonymement et recevra un numéro provisoire à identifier après la course.</p>
+</section>
+
+<section class="panel">
+<div class="topline"><strong>Pointages enregistrés</strong><span id="count" class="count">0 pointage</span></div>
+<div class="tablewrap"><table>
+<thead><tr><th>Dossard</th><th>Passage</th><th class="num">Temps enregistré</th><th class="num">Vitesse à l’arrivée</th><th></th></tr></thead>
+<tbody id="rows"><tr><td colspan="5" class="empty">Aucun pointage enregistré</td></tr></tbody>
+</table></div>
+<p class="muted">Aux points intermédiaires, seul le temps de passage est conservé. À l’arrivée (distance totale), la vitesse moyenne depuis le départ est calculée et affichée.</p>
+<div class="actions"><button id="export" class="secondary" type="button">⇩ Exporter CSV (Excel)</button><button id="clear" class="danger" type="button">Effacer les pointages</button></div>
+</section>
+<p class="foot">Les données sont conservées dans le navigateur de ce téléphone. Le bouton « ENREGISTRER LE PASSAGE » fonctionne avec ou sans dossard : si le champ est vide, un numéro provisoire est attribué automatiquement et le dossard pourra être ajouté après la course. Exportez régulièrement les résultats. La version 5.2 ne propose pas de reprise : START lance une course à zéro. Les pointages sauvegardés restent disponibles après rechargement pour consultation et export.</p>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+/* Nouvelle clé : aucune ancienne course des versions précédentes n'est rechargée. */
+const KEY='chrono_arrivees_s9_version5_2';
+let state={distance:10,checkpoints:[1,2,3,4,5,6,7,8,9,10],running:false,finished:false,startAt:null,elapsedBefore:0,records:[],rapidMode:false,nextRapidNo:1};
+let ticker=null;
+
+function makeCheckpoints(distance){
+  const pts=[];
+  for(let km=1;km<distance-0.000001;km++)pts.push(km);
+  if(!pts.length || Math.abs(pts[pts.length-1]-distance)>0.000001)pts.push(distance);
+  return pts;
+}
+function elapsed(){
+  return state.elapsedBefore+(state.running&&state.startAt!==null?Math.max(0,Date.now()-state.startAt):0);
+}
+function fmt(ms){
+  ms=Math.max(0,Math.floor(ms));
+  const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),c=Math.floor(ms%1000/10);
+  return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(c).padStart(2,'0');
+}
+function kmh(km,ms){
+  return ms>0&&km>0?(km/(ms/3600000)).toFixed(2).replace('.',',')+' km/h':'—';
+}
+function persist(){
+  try{localStorage.setItem(KEY,JSON.stringify(state));}
+  catch(e){console.warn('Sauvegarde locale impossible',e);}
+}
+function stopTicker(){
+  if(ticker!==null){clearInterval(ticker);ticker=null;}
+}
+function rebuildPassages(){
+  const old=$('passage').value;
+  const pts=makeCheckpoints(state.distance);
+  $('passage').innerHTML='';
+  pts.forEach(k=>{
+    const o=document.createElement('option');
+    o.value=String(k);
+    o.textContent=k+' km'+(Math.abs(k-state.distance)<0.0001?' – arrivée':'');
+    $('passage').appendChild(o);
+  });
+  if(pts.some(k=>String(k)===old))$('passage').value=old;
+}
+function render(){
+  $('clock').textContent=fmt(elapsed());
+  $('status').textContent=state.running?'Chronomètre en cours':state.finished?'Course terminée':'Chronomètre arrêté';
+  $('start').disabled=state.running||state.finished;
+  $('start').textContent='▶ START';
+  $('finish').disabled=!state.running;
+  $('record').disabled=!state.running;
+  $('distance').disabled=state.running||state.records.length>0;
+  $('count').textContent=state.records.length+' pointage'+(state.records.length>1?'s':'');
+  $('bib').disabled=!state.running;
+  $('bib').placeholder='Ex. 125';
+  $('modehelp').textContent='Avec un dossard saisi, le passage est enregistré sous ce numéro. Si le champ est vide, le passage est enregistré anonymement avec un numéro provisoire à identifier après la course.';
+  const body=$('rows');body.innerHTML='';
+  if(!state.records.length){
+    body.innerHTML='<tr><td colspan="5" class="empty">Aucun pointage enregistré</td></tr>';
+    return;
+  }
+  state.records.slice().sort((a,b)=>a.ms-b.ms).forEach(r=>{
+    const isFinish=Math.abs(r.km-state.distance)<0.0001;
+    const tr=document.createElement('tr'),tdBib=document.createElement('td');
+    if(r.bib){
+      tdBib.textContent=r.bib;
+    }else{
+      tdBib.textContent='À identifier #'+r.rapidNo+' ';
+      const inp=document.createElement('input');
+      inp.type='text';inp.inputMode='numeric';inp.placeholder='Dossard';
+      inp.setAttribute('aria-label','Numéro de dossard pour le pointage rapide '+r.rapidNo);
+      inp.style.cssText='width:90px;padding:7px;font-size:.85rem;margin-top:5px';
+      const assign=document.createElement('button');
+      assign.textContent='Associer';assign.className='secondary';
+      assign.style.cssText='padding:7px;font-size:.78rem;margin:5px 0 0 4px';
+      assign.onclick=()=>{
+        const v=inp.value.trim();
+        if(!v){alert('Saisissez un numéro de dossard.');return;}
+        if(state.records.some(x=>x.id!==r.id&&x.bib===v&&x.km===r.km)){
+          if(!confirm('Ce dossard possède déjà un pointage à ce passage. Associer malgré tout ?'))return;
+        }
+        r.bib=v;persist();render();
+      };
+      tdBib.appendChild(document.createElement('br'));tdBib.appendChild(inp);tdBib.appendChild(assign);
+    }
+    tr.appendChild(tdBib);
+    [r.km+' km',fmt(r.ms),isFinish?kmh(r.km,r.ms):'—'].forEach((v,i)=>{
+      const td=document.createElement('td');td.textContent=v;if(i>=1)td.className='num';tr.appendChild(td);
+    });
+    const td=document.createElement('td'),b=document.createElement('button');
+    b.className='delete';b.textContent='Supprimer';
+    b.onclick=()=>{if(confirm('Supprimer ce pointage ?')){state.records=state.records.filter(x=>x.id!==r.id);persist();render();}};
+    td.appendChild(b);tr.appendChild(td);body.appendChild(tr);
+  });
+}
+function startClock(){
+  if(state.running)return;
+  if(state.finished || state.elapsedBefore>0 || state.records.length>0){
+    if(!confirm('Démarrer une nouvelle course à zéro ? Les pointages de la course précédente seront effacés. Exportez-les avant si nécessaire.'))return;
+    stopTicker();
+    const newDistance=Number($('distance').value)||10;
+    state={distance:newDistance,checkpoints:makeCheckpoints(newDistance),running:false,finished:false,startAt:null,elapsedBefore:0,records:[],rapidMode:false,nextRapidNo:1};
+    $('bib').value='';
+  }
+  const d=Number($('distance').value);
+  if(!(d>0)){alert('Saisissez une distance totale valide.');return;}
+  state.distance=d;state.checkpoints=makeCheckpoints(d);
+  state.elapsedBefore=0;state.startAt=Date.now();state.running=true;state.finished=false;
+  persist();rebuildPassages();render();
+  stopTicker();
+  ticker=setInterval(()=>$('clock').textContent=fmt(elapsed()),40);
+}
+/* Arrêt centralisé : fige le temps une seule fois et désactive immédiatement les commandes. */
+function finishClock(){
+  if(!state.running)return;
+  const finalElapsed=elapsed();
+  state.elapsedBefore=finalElapsed;
+  state.running=false;
+  state.finished=true;
+  state.startAt=null;
+  stopTicker();
+  persist();
+  render();
+}
+$('start').addEventListener('click',startClock);
+$('finish').addEventListener('click',finishClock);
+function saveRecord(bib){
+  if(!state.running)return;
+  const km=Number($('passage').value);
+  if(bib&&state.records.some(r=>r.bib===bib&&r.km===km)){
+    if(!confirm('Un temps existe déjà pour le dossard '+bib+' au '+km+' km. Ajouter un nouveau pointage malgré tout ?'))return;
+  }
+  const ms=elapsed(),rapidNo=bib?null:state.nextRapidNo++;
+  state.records.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),bib,rapidNo,km,ms,at:new Date().toISOString()});
+  persist();render();
+}
+$('record').addEventListener('click',()=>{
+  if(!state.running)return;
+  const bib=$('bib').value.trim();
+  saveRecord(bib);
+  if(bib){$('bib').value='';$('bib').focus();}
+});
+$('bib').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('record').disabled)$('record').click();});
+$('reset').addEventListener('click',()=>{
+  if(!confirm('Démarrer une nouvelle course ? Tous les pointages actuels seront effacés. Exportez-les avant si nécessaire.'))return;
+  stopTicker();
+  const d=Number($('distance').value)||10;
+  state={distance:d,checkpoints:makeCheckpoints(d),running:false,finished:false,startAt:null,elapsedBefore:0,records:[],rapidMode:false,nextRapidNo:1};
+  persist();$('bib').value='';$('clock').textContent='00:00:00.00';
+  rebuildPassages();render();
+});
+$('clear').addEventListener('click',()=>{
+  if(state.records.length&&confirm('Effacer tous les pointages ?')){
+    state.records=[];state.nextRapidNo=1;persist();render();
+  }
+});
+$('export').addEventListener('click',()=>{
+  if(!state.records.length){alert('Aucun pointage à exporter.');return;}
+  const rows=[['Dossard','Passage_km','Temps_depuis_depart','Vitesse_moyenne_arrivee_km_h','Date_heure']];
+  state.records.slice().sort((a,b)=>(a.bib||'').localeCompare(b.bib||'',undefined,{numeric:true})||a.km-b.km).forEach(r=>{
+    const isFinish=Math.abs(r.km-state.distance)<0.0001;
+    rows.push([r.bib||('À identifier #'+r.rapidNo),String(r.km).replace('.',','),fmt(r.ms),isFinish?kmh(r.km,r.ms).replace(' km/h',''):'',r.at]);
+  });
+  const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='pointages_course_v5.csv';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+function load(){
+  /* Seules les données créées par la version 5 sont restaurées. */
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&Array.isArray(s.records)){
+      state={...state,...s};
+      /* Pas de reprise après fermeture/rechargement : course arrêtée.
+         Les pointages sauvegardés restent consultables et exportables. */
+      state.running=false;
+      state.finished=!!s.finished;
+      state.startAt=null;
+      state.rapidMode=!!s.rapidMode;
+      state.nextRapidNo=s.nextRapidNo||((s.records||[]).reduce((m,r)=>Math.max(m,r.rapidNo||0),0)+1);
+    }
+  }catch(e){console.warn('Lecture de la sauvegarde impossible',e);}
+  $('distance').value=state.distance;
+  state.checkpoints=makeCheckpoints(Number(state.distance)||10);
+  persist();rebuildPassages();render();
+}
+load();
+})();
+</script>
+</body>
+</html>
