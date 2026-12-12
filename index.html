@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#123b32">
-<title>Chronomètre – Version 5.4 – estimation arrivée - Gérard BR49</title>
+<title>Chronomètre – Version 5.5 – estimation compacte</title>
 <style>
 :root{font-family:Arial,Helvetica,sans-serif;color:#17231f;background:#f2f5f3}
 *{box-sizing:border-box}
@@ -25,10 +25,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .danger{background:#fff0ef;color:#a32626}
 .clock{text-align:center;font-variant-numeric:tabular-nums;font-size:clamp(2.7rem,12vw,4.8rem);font-weight:800;letter-spacing:1px;margin:12px 0}
 .status{text-align:center;color:#59675f;margin-bottom:12px}
-.estimate{background:#edf5ef;border:1px solid #cfe2d3;border-radius:12px;padding:13px;margin-top:12px;text-align:center}
-.estimate strong{display:block;color:#24563a;font-size:1.05rem;margin-bottom:5px}
-.estimate .estimate-value{font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.6}
-.estimate small{display:block;color:#59675f;line-height:1.4;margin-top:4px}
+.estimate{background:#edf5ef;border:1px solid #cfe2d3;border-radius:9px;padding:6px 8px;margin-top:5px;text-align:center;color:#24563a;font-size:.88rem;font-weight:700;line-height:1.25}
+.estimate .estimate-value{font-size:.92rem;font-weight:800;font-variant-numeric:tabular-nums;display:inline}
 .topline{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .count{font-weight:700;color:#315343}
 .tablewrap{overflow-x:auto}
@@ -47,7 +45,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <section class="panel">
-<h1>Chronomètre – Pointage des courses <span class="pill">Version 5.4 – estimation arrivée</span></h1>
+<h1>Chronomètre – Pointage des courses <span class="pill">Version 5.5 – estimation compacte</span></h1>
 <p class="sub">Temps intermédiaires, arrivées et pointage rapide anonyme : le chronomètre ne s'interrompt jamais.</p>
 <div class="fieldrow">
   <div class="field"><label for="distance">Distance totale (km)</label><input id="distance" type="number" inputmode="decimal" min="0.001" step="0.001" value="10"></div>
@@ -60,7 +58,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="clock" class="clock">00:00:00.00</div>
 <div id="status" class="status">Chronomètre arrêté</div>
-<div class="estimate" aria-live="polite"><strong>Estimation de la dernière arrivée</strong><div id="estimateValue" class="estimate-value">En attente du premier pointage</div><small id="estimateDetail">L’estimation sera calculée après un premier passage intermédiaire.</small></div>
+<div class="estimate" aria-live="polite"><span id="estimateValue">En attente du premier pointage</span></div>
 </section>
 
 <section class="panel">
@@ -125,14 +123,12 @@ function updateEstimate(){
   const latest=state.records.slice().sort((a,b)=>a.ms-b.ms).at(-1);
   if(!latest){
     $('estimateValue').textContent='En attente du premier pointage';
-    $('estimateDetail').textContent='L’estimation sera calculée après un premier passage intermédiaire.';
     return;
   }
   const estimate=estimateForRecord(latest);
-  if(!estimate){$('estimateValue').textContent='Estimation indisponible';$('estimateDetail').textContent='Le pointage ne permet pas de calculer une estimation.';return;}
+  if(!estimate){$('estimateValue').textContent='Estimation indisponible';return;}
   const who=latest.bib?'Dossard '+latest.bib:'Pointage anonyme #'+latest.rapidNo;
-  $('estimateValue').textContent=fmt(estimate.totalMs)+'  •  '+clockText(estimate.arrivalAt);
-  $('estimateDetail').textContent=who+' – dernier passage : '+latest.km+' km en '+fmt(latest.ms)+'. Estimation basée sur la vitesse moyenne depuis le départ.';
+  $('estimateValue').textContent=who+' temps estimé à l’arrivée : '+fmt(estimate.totalMs).split('.')[0];
 }
 function persist(){
   try{localStorage.setItem(KEY,JSON.stringify(state));}
@@ -278,7 +274,7 @@ $('export').addEventListener('click',()=>{
   });
   const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='pointages_course_v5_4.csv';document.body.appendChild(a);a.click();a.remove();
+  a.href=url;a.download='pointages_course_v5_5.csv';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 function load(){
