@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#123b32">
-<title>Chronomètre – Version 5.3 – kilomètres automatiques</title>
+<title>Chronomètre – Version 5.4 – estimation arrivée</title>
 <style>
 :root{font-family:Arial,Helvetica,sans-serif;color:#17231f;background:#f2f5f3}
 *{box-sizing:border-box}
@@ -25,6 +25,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .danger{background:#fff0ef;color:#a32626}
 .clock{text-align:center;font-variant-numeric:tabular-nums;font-size:clamp(2.7rem,12vw,4.8rem);font-weight:800;letter-spacing:1px;margin:12px 0}
 .status{text-align:center;color:#59675f;margin-bottom:12px}
+.estimate{background:#edf5ef;border:1px solid #cfe2d3;border-radius:12px;padding:13px;margin-top:12px;text-align:center}
+.estimate strong{display:block;color:#24563a;font-size:1.05rem;margin-bottom:5px}
+.estimate .estimate-value{font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.6}
+.estimate small{display:block;color:#59675f;line-height:1.4;margin-top:4px}
 .topline{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .count{font-weight:700;color:#315343}
 .tablewrap{overflow-x:auto}
@@ -43,7 +47,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <section class="panel">
-<h1>Chronomètre – Pointage des courses <span class="pill">Version 5.3 – kilomètres automatiques</span></h1>
+<h1>Chronomètre – Pointage des courses <span class="pill">Version 5.4 – estimation arrivée</span></h1>
 <p class="sub">Temps intermédiaires, arrivées et pointage rapide anonyme : le chronomètre ne s'interrompt jamais.</p>
 <div class="fieldrow">
   <div class="field"><label for="distance">Distance totale (km)</label><input id="distance" type="number" inputmode="decimal" min="0.001" step="0.001" value="10"></div>
@@ -56,6 +60,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 <div id="clock" class="clock">00:00:00.00</div>
 <div id="status" class="status">Chronomètre arrêté</div>
+<div class="estimate" aria-live="polite"><strong>Estimation de la dernière arrivée</strong><div id="estimateValue" class="estimate-value">En attente du premier pointage</div><small id="estimateDetail">L’estimation sera calculée après un premier passage intermédiaire.</small></div>
 </section>
 
 <section class="panel">
@@ -71,13 +76,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 <section class="panel">
 <div class="topline"><strong>Pointages enregistrés</strong><span id="count" class="count">0 pointage</span></div>
 <div class="tablewrap"><table>
-<thead><tr><th>Dossard</th><th>Passage</th><th class="num">Temps enregistré</th><th class="num">Vitesse à l’arrivée</th><th></th></tr></thead>
-<tbody id="rows"><tr><td colspan="5" class="empty">Aucun pointage enregistré</td></tr></tbody>
+<thead><tr><th>Dossard</th><th>Passage</th><th class="num">Temps enregistré</th><th class="num">Temps estimé arrivée</th><th class="num">Heure estimée</th><th class="num">Vitesse à l’arrivée</th><th></th></tr></thead>
+<tbody id="rows"><tr><td colspan="7" class="empty">Aucun pointage enregistré</td></tr></tbody>
 </table></div>
-<p class="muted">Aux points intermédiaires, seul le temps de passage est conservé. À l’arrivée (distance totale), la vitesse moyenne depuis le départ est calculée et affichée.</p>
+<p class="muted">À chaque pointage intermédiaire, le temps et l’heure d’arrivée sont estimés en prolongeant la vitesse moyenne réalisée depuis le départ. L’estimation est recalculée à chaque nouveau passage. Pour suivre un même coureur sur plusieurs kilomètres, saisissez son même numéro de dossard à chaque passage.</p>
 <div class="actions"><button id="export" class="secondary" type="button">⇩ Exporter CSV (Excel)</button><button id="clear" class="danger" type="button">Effacer les pointages</button></div>
 </section>
-<p class="foot">Les données sont conservées dans le navigateur de ce téléphone. Le bouton « ENREGISTRER LE PASSAGE » fonctionne avec ou sans dossard : si le champ est vide, un numéro provisoire est attribué automatiquement et le dossard pourra être ajouté après la course. Exportez régulièrement les résultats. La version 5.2 ne propose pas de reprise : START lance une course à zéro. Les pointages sauvegardés restent disponibles après rechargement pour consultation et export.</p>
+<p class="foot">Les données sont conservées dans le navigateur de ce téléphone. Les estimations reposent sur la vitesse moyenne depuis le départ et restent indicatives. Un pointage anonyme reçoit un numéro provisoire propre : utilisez un dossard identique pour suivre un coureur à plusieurs passages. Exportez régulièrement les résultats. START lance une nouvelle course à zéro. Les pointages sauvegardés restent disponibles après rechargement pour consultation et export.</p>
 
 <script>
 (()=>{
@@ -105,6 +110,30 @@ function fmt(ms){
 function kmh(km,ms){
   return ms>0&&km>0?(km/(ms/3600000)).toFixed(2).replace('.',',')+' km/h':'—';
 }
+function estimateForRecord(r){
+  if(!r || !(r.km>0) || !(r.ms>0))return null;
+  const totalMs=Math.abs(r.km-state.distance)<0.0001?r.ms:r.ms*state.distance/r.km;
+  const recordedAt=new Date(r.at).getTime();
+  const arrivalAt=Number.isFinite(recordedAt)?recordedAt+Math.max(0,totalMs-r.ms):null;
+  return {totalMs,arrivalAt};
+}
+function clockText(timestamp){
+  if(!Number.isFinite(timestamp))return '—';
+  return new Date(timestamp).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+function updateEstimate(){
+  const latest=state.records.slice().sort((a,b)=>a.ms-b.ms).at(-1);
+  if(!latest){
+    $('estimateValue').textContent='En attente du premier pointage';
+    $('estimateDetail').textContent='L’estimation sera calculée après un premier passage intermédiaire.';
+    return;
+  }
+  const estimate=estimateForRecord(latest);
+  if(!estimate){$('estimateValue').textContent='Estimation indisponible';$('estimateDetail').textContent='Le pointage ne permet pas de calculer une estimation.';return;}
+  const who=latest.bib?'Dossard '+latest.bib:'Pointage anonyme #'+latest.rapidNo;
+  $('estimateValue').textContent=fmt(estimate.totalMs)+'  •  '+clockText(estimate.arrivalAt);
+  $('estimateDetail').textContent=who+' – dernier passage : '+latest.km+' km en '+fmt(latest.ms)+'. Estimation basée sur la vitesse moyenne depuis le départ.';
+}
 function persist(){
   try{localStorage.setItem(KEY,JSON.stringify(state));}
   catch(e){console.warn('Sauvegarde locale impossible',e);}
@@ -126,6 +155,7 @@ function rebuildPassages(){
 }
 function render(){
   $('clock').textContent=fmt(elapsed());
+  updateEstimate();
   $('status').textContent=state.running?'Chronomètre en cours':state.finished?'Course terminée':'Chronomètre arrêté';
   $('start').disabled=state.running||state.finished;
   $('start').textContent='▶ START';
@@ -138,7 +168,7 @@ function render(){
   $('modehelp').textContent='Avec un dossard saisi, le passage est enregistré sous ce numéro. Si le champ est vide, le passage est enregistré anonymement avec un numéro provisoire à identifier après la course.';
   const body=$('rows');body.innerHTML='';
   if(!state.records.length){
-    body.innerHTML='<tr><td colspan="5" class="empty">Aucun pointage enregistré</td></tr>';
+    body.innerHTML='<tr><td colspan="7" class="empty">Aucun pointage enregistré</td></tr>';
     return;
   }
   state.records.slice().sort((a,b)=>a.ms-b.ms).forEach(r=>{
@@ -166,7 +196,9 @@ function render(){
       tdBib.appendChild(document.createElement('br'));tdBib.appendChild(inp);tdBib.appendChild(assign);
     }
     tr.appendChild(tdBib);
-    [r.km+' km',fmt(r.ms),isFinish?kmh(r.km,r.ms):'—'].forEach((v,i)=>{
+    const estimate=estimateForRecord(r);
+    const values=[r.km+' km',fmt(r.ms),estimate?fmt(estimate.totalMs):'—',estimate?clockText(estimate.arrivalAt):'—',isFinish?kmh(r.km,r.ms):'—'];
+    values.forEach((v,i)=>{
       const td=document.createElement('td');td.textContent=v;if(i>=1)td.className='num';tr.appendChild(td);
     });
     const td=document.createElement('td'),b=document.createElement('button');
@@ -238,14 +270,15 @@ $('clear').addEventListener('click',()=>{
 });
 $('export').addEventListener('click',()=>{
   if(!state.records.length){alert('Aucun pointage à exporter.');return;}
-  const rows=[['Dossard','Passage_km','Temps_depuis_depart','Vitesse_moyenne_arrivee_km_h','Date_heure']];
+  const rows=[['Dossard','Passage_km','Temps_depuis_depart','Temps_total_estime_arrivee','Heure_estimee_arrivee','Vitesse_moyenne_arrivee_km_h','Date_heure']];
   state.records.slice().sort((a,b)=>(a.bib||'').localeCompare(b.bib||'',undefined,{numeric:true})||a.km-b.km).forEach(r=>{
     const isFinish=Math.abs(r.km-state.distance)<0.0001;
-    rows.push([r.bib||('À identifier #'+r.rapidNo),String(r.km).replace('.',','),fmt(r.ms),isFinish?kmh(r.km,r.ms).replace(' km/h',''):'',r.at]);
+    const estimate=estimateForRecord(r);
+    rows.push([r.bib||('À identifier #'+r.rapidNo),String(r.km).replace('.',','),fmt(r.ms),estimate?fmt(estimate.totalMs):'',estimate?clockText(estimate.arrivalAt):'',isFinish?kmh(r.km,r.ms).replace(' km/h',''):'',r.at]);
   });
   const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='pointages_course_v5.csv';document.body.appendChild(a);a.click();a.remove();
+  a.href=url;a.download='pointages_course_v5_4.csv';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 function load(){
